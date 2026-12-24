@@ -428,3 +428,107 @@ To push it yourself from the phone:
 5. Open `https://<your-app>.vercel.app/admin`, sign in, and change the password straight away.
 
 Every later `git push` redeploys automatically.
+
+---
+
+## 13. Windows: push the project to GitHub from your PC
+
+This is the recommended path when you have a Windows computer. You do **not** need a terminal
+beyond a few copy-paste lines, and you do **not** need Node.js, Docker or PostgreSQL just to push.
+
+### Step 1 — Download the project onto Windows
+
+1. Open your preview link in the browser and add `/24h-challenge-source.zip` to the end, e.g.
+   `https://<your-preview-host>/24h-challenge-source.zip`.
+2. Save the file (it contains every tracked project file — **no** `node_modules`, `.next` or `.env`).
+3. Right-click the ZIP → **Extract All…** → choose a short path such as
+   `C:\Users\<YourName>\Documents\24h-challenge`.
+
+### Step 2 — Install Git for Windows
+
+Download <https://git-scm.com/download/win> and accept the default options. This gives you **Git
+Bash** and **Git Credential Manager** (so GitHub sign-in happens in a browser, no token typing).
+
+*Prefer no typing at all?* Install **GitHub Desktop** (<https://desktop.github.com>) instead — see
+Step 6.
+
+### Step 3 — Create an empty repository on GitHub
+
+1. Go to <https://github.com/new>.
+2. Name it `24h-challenge` (or anything you like), pick **Private** or **Public**.
+3. **Leave "Add a README file", ".gitignore" and "license" unticked** — the project already has
+   them.
+4. Click **Create repository** and copy the HTTPS URL it shows.
+
+### Step 4 — Push from Windows
+
+Open the extracted folder, right-click inside it → **Open Git Bash here**, then run:
+
+```bash
+git init -b main
+git add -A
+git commit -m "24H Challenge: public site + admin dashboard"
+git remote add origin https://github.com/<your-username>/<repo-name>.git
+git push -u origin main
+```
+
+On the first push a browser window opens → sign in to GitHub → **Authorize Git Credential
+Manager**. That is the only authentication step; the credentials are stored and reused.
+
+**If the push is rejected** with `rejected ... fetch first`, the repository was created with a
+README. Fix it without losing anything:
+
+```bash
+git pull --rebase origin main
+git push -u origin main
+```
+
+### Step 5 — Check what was uploaded
+
+Refresh the repository page on GitHub. You should see `src/`, `public/`, `package.json`,
+`README.md`, `.env.example`, `.gitignore` — and **no `.env` file**. Confirm locally at any time:
+
+```bash
+git ls-files | grep "\.env"     # prints only .env.example
+```
+
+Your `DATABASE_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` stay on your PC because `.env` is ignored.
+
+### Step 6 — No-command alternative: GitHub Desktop
+
+1. Install GitHub Desktop and sign in.
+2. **File → Add Local Repository…** → pick the extracted folder. If it says the folder is not a
+   repository, click **create a repository** on that same path.
+3. Write a commit message, click **Commit to main**.
+4. Click **Publish repository**, untick "Keep this code private" if you want it public.
+
+### Step 7 — Optional: run it locally on Windows
+
+Only if you want to preview on `localhost` (needs Node.js from <https://nodejs.org>):
+
+```bash
+copy .env.example .env
+notepad .env
+```
+
+Set `DATABASE_URL` to a hosted Postgres string (Neon/Supabase — your local PC has no database),
+then set `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Save, then in Git Bash:
+
+```bash
+npm install
+npm run dev
+```
+
+Open `http://localhost:3000` (public site) and `http://localhost:3000/admin` (dashboard, sign in
+with the values you just put in `.env`). **No database migration command is needed** — on the first
+page request the app creates all tables and seeds the defaults by itself.
+
+### Step 8 — Put it online
+
+1. Push to GitHub (Step 4 or 6).
+2. At <https://vercel.com> → **Add New → Project** → import the repository.
+3. Add environment variables `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+4. Click **Deploy**, then open `/admin` on the new URL and change the password.
+
+Every later `git push` redeploys automatically. GitHub Pages cannot host this app (it is not a
+static site).
