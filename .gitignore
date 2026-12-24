@@ -52,3 +52,9 @@ Thumbs.db
 *.sql
 *.dump
 /tmp/
+
+# ---------------------------------------------------------------------------
+# Local helpers / generated artefacts (never committed)
+# ---------------------------------------------------------------------------
+.tmp-*
+/public/24h-challenge-source.zip

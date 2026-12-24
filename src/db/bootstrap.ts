@@ -9,6 +9,7 @@ import {
   timelineEntries,
   websiteSettings,
 } from "@/db/schema";
+import { ensureSchema } from "@/db/schema-sql";
 import { hashPassword } from "@/lib/password";
 
 const globalForBootstrap = globalThis as typeof globalThis & {
@@ -28,6 +29,9 @@ const PAYMENT_INSTRUCTIONS = [
 ].join("\n");
 
 async function seed() {
+  // Create missing tables first so a fresh database needs no CLI step.
+  await ensureSchema();
+
   const now = new Date();
   const startAt = now;
   const endAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
