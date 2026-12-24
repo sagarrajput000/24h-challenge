@@ -3,6 +3,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ShieldCheck } from "lucide-react";
 import { LoginForm } from "@/app/admin/login/login-form";
+import { isDatabaseConfigured } from "@/db";
+import { CircleAlert } from "lucide-react";
 import { getSessionAdmin } from "@/lib/auth";
 import { ensureReady } from "@/lib/data";
 
@@ -47,6 +49,24 @@ export default async function AdminLoginPage() {
             This dashboard is private. Accounts are created from the server environment — there is no
             public registration.
           </p>
+
+          {!isDatabaseConfigured ? (
+            <div
+              role="status"
+              className="mt-6 flex gap-3 rounded-2xl border border-red-200 bg-red-50 p-4"
+            >
+              <CircleAlert className="mt-0.5 size-4 shrink-0 text-red-700" strokeWidth={2.2} />
+              <div className="text-[13px] leading-6 text-red-800">
+                <p className="font-semibold">Setup incomplete — the database is not connected.</p>
+                <p className="mt-1">
+                  Add <code className="font-mono">DATABASE_URL</code>,{" "}
+                  <code className="font-mono">ADMIN_EMAIL</code> and{" "}
+                  <code className="font-mono">ADMIN_PASSWORD</code> in your host&apos;s environment
+                  variables, then redeploy. Nobody can sign in until the database is connected.
+                </p>
+              </div>
+            </div>
+          ) : null}
 
           <div className="mt-7">
             <LoginForm />
