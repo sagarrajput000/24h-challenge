@@ -1,0 +1,308 @@
+# 24H CHALLENGE — ₹5,000 IN 24 HOURS
+
+A production-ready challenge platform: a premium public landing page that documents a personal
+24-hour challenge, plus a secure admin dashboard where **every piece of content is edited by hand**
+and persisted in PostgreSQL.
+
+Nothing on the public page is hard-coded. Money totals, QR/UPI details, the "Why am I earning this?"
+story, announcements, the timeline, the countdown, the challenge window, branding and the accent
+colour are all managed from `/admin`.
+
+---
+
+## 1. Feature overview
+
+### Public homepage (`/`)
+
+| Section | What it shows | Controlled from |
+| --- | --- | --- |
+| Sticky header | Brand marks, section jumps, admin link | Website Settings |
+| Hero | `LIVE` / `UPCOMING` / `COMPLETED` badge, headline, description, start & end times (IST), countdown timer, CTAs | Challenge Settings + Website Settings |
+| Money progress | Current amount, target, remaining, % complete, animated progress bar, "last updated" note | Money Progress |
+| Payment QR | The **exact QR image uploaded by the admin**, UPI ID with one-tap copy, numbered instructions, voluntary/not-verified disclaimer | QR Management |
+| Why am I earning this? | Heading, subtitle, personal story, reason, goal, motivation, highlighted quote, optional supporting image | Purpose & Story |
+| Announcements | Pinned items first, optional images, publish/hide, custom order | Announcements |
+| Timeline | Milestones with dates or custom labels, ordered | Timeline |
+| About | Admin-written introduction | Website Settings |
+| Footer | Branding, footer note, contact details, social links (only the ones filled in), copyright | Website Settings |
+
+The payment section can be switched off entirely. **No QR code is ever generated or edited by the
+app** — if the admin has not uploaded one, the page says so and shows nothing fake. The page states
+clearly that payments are voluntary and are never verified automatically.
+
+### Admin dashboard (`/admin`)
+
+Sidebar: **Overview · Money Progress · QR Management · Purpose & Story · Announcements · Timeline ·
+Challenge Settings · Website Settings · Logout**
+
+- **Overview** — current amount, target, percentage, remaining, resolved status, content status,
+  recent activity feed, quick actions.
+- **Money Progress** — add, remove, set an exact total, reset to ₹0, change the target; full amount
+  history (previous amount → new amount, delta, note, admin email, timestamp).
+- **QR Management** — upload / replace / remove the QR, edit the UPI ID and instructions,
+  show/hide the payment section.
+- **Purpose & Story** — edit every field, upload the supporting image, **Save draft**, **Preview**
+  (private), **Publish**, **Discard draft**, **Hide/show section**. Drafts never leak to the public
+  page until published.
+- **Announcements** — create, edit, delete, pin/unpin, publish/unpublish, reorder, optional image.
+- **Timeline** — add, edit, delete, reorder milestones, date or custom label.
+- **Challenge Settings** — title, description, target, start/end (IST), status mode
+  (auto/live/upcoming/completed), countdown on/off.
+- **Website Settings** — website name, hero copy, about text, footer note, contact details, social
+  links, accent colour (presets + custom hex), and the admin password.
+
+---
+
+## 2. Tech stack
+
+- **Next.js 16** (App Router, TypeScript, server components + route handlers)
+- **Tailwind CSS 4** with a small custom theme (warm off-white `#f7f4ec`, ink `#14140f`,
+  soft-lime accent `#cbee6a` — overridable at runtime from the dashboard)
+- **Lucide Icons**
+- **Framer Motion** (subtle reveals, progress bar, toasts, drawer)
+- **PostgreSQL** + **Drizzle ORM** with `drizzle-kit` migrations/push
+- **Zod** for server-side validation
+- Self-hosted **Inter / Inter Tight** variable fonts (no build-time network dependency)
+
+> **Note on ORM choice:** the brief asked for Prisma. This project runs on the platform-managed
+> PostgreSQL + **Drizzle ORM** adapter, so the same eight tables are modelled with
+> `drizzle-orm/pg-core` (typed queries, `drizzle-kit push` migrations). Every table name, column and
+> relationship requested in the brief exists — see below.
+
+---
+
+## 3. Project structure
+
+```
+.
+├── drizzle.config.json           Drizzle Kit config (schema + local credentials)
+├── next.config.ts
+├── postcss.config.mjs            Tailwind 4 PostCSS plugin
+├── .env / .env.example           Environment variables (never commit `.env`)
+├── public/fonts/                 Self-hosted Inter + Inter Tight (woff2)
+└── src/
+    ├── app/
+    │   ├── layout.tsx            Root layout: fonts, accent CSS vars, metadata
+    │   ├── globals.css           Design tokens + component classes
+    │   ├── page.tsx              PUBLIC HOMEPAGE (server component, force-dynamic)
+    │   ├── admin/
+    │   │   ├── login/page.tsx    Admin sign-in (noindex, redirects if already signed in)
+    │   │   └── (dashboard)/
+    │   │       ├── layout.tsx    Session guard + sidebar + toast provider
+    │   │       ├── page.tsx      Overview
+    │   │       ├── money/page.tsx
+    │   │       ├── qr/page.tsx
+    │   │       ├── purpose/page.tsx
+    │   │       ├── announcements/page.tsx
+    │   │       ├── timeline/page.tsx
+    │   │       ├── challenge/page.tsx
+    │   │       └── website/page.tsx
+    │   └── api/
+    │       ├── health/route.ts           GET  DB healthcheck
+    │       ├── media/[id]/route.ts       GET  serve uploaded image bytes
+    │       └── admin/
+    │           ├── login/route.ts        POST sign in (rate limited)
+    │           ├── logout/route.ts       POST sign out
+    │           ├── csrf/route.ts         GET  issue/refresh CSRF token
+    │           ├── money/route.ts        POST set/increase/decrease/reset/setTarget
+    │           ├── payment/route.ts      POST update details, upload/remove QR
+    │           ├── purpose/route.ts      POST saveDraft/publish/discardDraft/setVisibility
+    │           ├── announcements/route.ts        POST create
+    │           ├── announcements/[id]/route.ts   PATCH update|move · DELETE
+    │           ├── timeline/route.ts             POST create
+    │           ├── timeline/[id]/route.ts        PATCH update|move · DELETE
+    │           ├── challenge/route.ts    POST update challenge settings
+    │           ├── website/route.ts      POST update website settings
+    │           └── account/route.ts      POST change admin password
+    ├── components/
+    │   ├── public/               hero, countdown, progress-card, payment-card,
+    │   │                         purpose-view, announcements-section, timeline-section,
+    │   │                         site-header, site-footer
+    │   ├── admin/                sidebar, money-manager, qr-manager, purpose-editor,
+    │   │                         announcements-manager, timeline-manager, challenge-form,
+    │   │                         website-form, account-form, image-picker, api-client,
+    │   │                         toast-provider, ui
+    │   └── ui/                   reveal (motion wrapper), paragraphs
+    ├── db/
+    │   ├── index.ts              pg Pool + Drizzle client (DATABASE_URL)
+    │   ├── schema.ts             All tables and inferred types
+    │   └── bootstrap.ts          Idempotent first-run seed (challenge, settings, admin)
+    └── lib/
+        ├── api.ts                JSON helpers, requireAdminRequest (auth+CSRF+rate limit)
+        ├── auth.ts               scrypt hashing, DB sessions, cookies, CSRF checks
+        ├── password.ts           scrypt hash/verify, safe compare, token generator
+        ├── rate-limit.ts         Fixed-window in-memory limiter
+        ├── media.ts              Image validation, storage, orphan cleanup
+        ├── data.ts               Public data access + status resolution + fallbacks
+        ├── validation.ts         Zod schemas for every mutation
+        ├── format.ts             ₹ formatting, parsing, clamping
+        ├── time.ts               IST helpers (deterministic for SSR)
+        └── color.ts              Accent scale derivation from one hex
+```
+
+---
+
+## 4. Database
+
+PostgreSQL, managed with Drizzle ORM (`src/db/schema.ts`).
+
+| Table | Purpose | Key columns |
+| --- | --- | --- |
+| `admins` | Admin accounts (no public registration) | `email` (unique), `password_hash`, `last_login_at` |
+| `admin_sessions` | Server-side sessions (token stored hashed) | `admin_id → admins.id`, `token_hash`, `expires_at` |
+| `media` | Uploaded images (QR, story image, announcement images) | `mime_type`, `size_bytes`, `data` (base64) |
+| `challenge` | Singleton row (`id = 1`) | `title`, `description`, `target_amount`, `current_amount`, `start_at`, `end_at`, `status_mode`, `countdown_enabled` |
+| `amount_history` | Audit trail of every money change | `previous_amount`, `new_amount`, `delta`, `action`, `note`, `admin_label`, `created_at` |
+| `payment_settings` | Singleton row (`id = 1`) | `enabled`, `upi_id`, `instructions`, `qr_media_id → media.id` |
+| `purpose_content` | Singleton row (`id = 1`) — published fields + `draft` JSONB | `heading`, `subtitle`, `story`, `earning_reason`, `personal_goal`, `motivation`, `quote`, `image_media_id`, `visible`, `draft`, `draft_saved_at`, `published_at` |
+| `announcements` | Many rows | `title`, `body`, `image_media_id`, `pinned`, `published`, `display_order` |
+| `timeline_entries` | Many rows | `title`, `description`, `event_date`, `date_label`, `display_order` |
+| `website_settings` | Singleton row (`id = 1`) | `site_name`, hero copy, about copy, footer, contacts, socials, `accent_color` |
+
+Relationships: `admin_sessions.admin_id → admins.id` (cascade), `payment_settings.qr_media_id`,
+`purpose_content.image_media_id`, `announcements.image_media_id → media.id` (set null).
+
+**Money is stored as whole rupees** (integers) so the total can never drift through float rounding.
+All timestamps are `timestamptz`; the UI reads and writes them in **IST** with a fixed offset so
+server and browser render identically.
+
+---
+
+## 5. Environment variables
+
+Copy `.env.example` → `.env`:
+
+```bash
+DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/app_db
+ADMIN_EMAIL=admin@24h.local
+ADMIN_PASSWORD=ChangeMe!24h
+```
+
+- `DATABASE_URL` — PostgreSQL connection string (server-side only).
+- `ADMIN_EMAIL` / `ADMIN_PASSWORD` — used **only on the very first boot**, when `admins` is empty,
+  to create the single admin account. No secrets are ever exposed to the browser bundle.
+
+---
+
+## 6. Local setup
+
+```bash
+# 1. Install dependencies
+npm install
+
+# 2. Configure environment
+cp .env.example .env        # then edit DATABASE_URL / ADMIN_EMAIL / ADMIN_PASSWORD
+
+# 3. Create the tables (Drizzle Kit push — no migration files needed)
+npx drizzle-kit push --config drizzle.config.json
+
+# 4. Run the dev server
+npm run dev                 # http://localhost:3000
+```
+
+First request to `/` (or `/admin/login`) seeds the singleton rows and the admin account
+automatically — idempotent and conflict-tolerant.
+
+### Useful commands
+
+```bash
+npm run dev            # development server
+npm run build          # production build
+npm run start          # production server
+npm run typecheck      # tsc --noEmit
+npm run lint           # eslint
+npx drizzle-kit push --config drizzle.config.json   # apply schema changes
+```
+
+### Admin sign-in
+
+1. Open `http://localhost:3000/admin` → you are redirected to `/admin/login`.
+2. Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `.env`
+   (defaults: `admin@24h.local` / `ChangeMe!24h`).
+3. **Immediately change the password:** Website Settings → Admin account → Update password.
+   This signs out every other device.
+
+There is no public registration endpoint and no way to create a second admin from the UI. To reset
+the password from the server, clear the row and re-boot with a new `ADMIN_PASSWORD`:
+
+```sql
+DELETE FROM admins;   -- next boot recreates the account from env
+```
+
+---
+
+## 7. Image uploads
+
+- Uploads go to `POST /api/admin/media` (or `/api/admin/payment` for the QR) as `multipart/form-data`.
+- Accepted types: PNG, JPG, WEBP. Max 4 MB. The declared MIME type **and** the magic bytes are both
+  validated, so a text file renamed to `.png` is rejected.
+- Bytes are stored in PostgreSQL (`media` table) and served from `/api/media/[id]` with
+  `Cache-Control: immutable`, `X-Content-Type-Options: nosniff`.
+- Replacing or removing an image deletes the old row once nothing references it any more.
+- Storing images in the database means deployments are stateless and no third-party bucket is
+  required. To move to S3/R2/Cloudinary later, swap `saveUploadedImage` and `mediaUrl` in
+  `src/lib/media.ts` — nothing else changes.
+
+---
+
+## 8. Security
+
+- **Password hashing** — scrypt with a random 16-byte salt per password (`src/lib/password.ts`).
+- **Sessions** — random 32-byte token in an `HttpOnly`, `SameSite=Lax` cookie (`Secure` in
+  production); only the SHA-256 hash is stored in `admin_sessions`, with a 12-hour expiry.
+- **Protected routes** — the dashboard layout resolves the session server-side and redirects to
+  `/admin/login`; every admin API route independently re-checks the session and returns `401`.
+- **CSRF** — double-submit token (`c24h_csrf`, `HttpOnly` + `SameSite=Strict`) compared against the
+  `x-csrf-token` header on every mutation, plus `Origin` verification when the browser sends one.
+- **Rate limiting** — 10 sign-in attempts per IP and per account per 5 minutes (successful sign-ins
+  reset the counter); 30–90 mutations per minute per admin for the rest of the API.
+- **Server-side validation** — every payload is parsed with Zod and re-checked against business
+  rules (end after start, cannot remove more than the current total, valid UPI ID format, hex colour,
+  http(s) URLs).
+- **No credential leakage** — `DATABASE_URL`, `ADMIN_*` are read only in server code; no
+  `NEXT_PUBLIC_*` secrets exist.
+- **No public registration** — the admin row is created only from the server environment.
+- **Password change** invalidates all other sessions for that admin.
+
+---
+
+## 9. Deployment
+
+1. Provision PostgreSQL and set `DATABASE_URL` (plus `ADMIN_EMAIL` / `ADMIN_PASSWORD`) in your host's
+   environment settings — never commit them.
+2. Apply the schema once from a machine that can reach the database:
+
+   ```bash
+   npx drizzle-kit push --config drizzle.config.json
+   ```
+
+   (`drizzle.config.json` reads its connection string from the file; for hosted databases create a
+   temporary config or export `DATABASE_URL` into a config that references `process.env`.)
+3. Build and start:
+
+   ```bash
+   npm run build
+   npm run start        # binds to $PORT
+   ```
+
+4. Healthcheck: `GET /api/health` → `{"ok":true}`.
+5. On a fresh database the first page request seeds defaults; sign in at `/admin` and change the
+   password immediately.
+6. Put the site behind HTTPS — session cookies automatically gain the `Secure` flag when
+   `NODE_ENV=production`.
+
+---
+
+## 10. Content checklist after deployment
+
+1. **Website Settings** — website name, hero eyebrow/heading/description, about text, footer note,
+   contact details, social links, accent colour.
+2. **Challenge Settings** — title, description, target, start/end (IST), status mode, countdown.
+3. **QR Management** — upload your own UPI QR, add the UPI ID and instructions, keep the payment
+   section on or off.
+4. **Purpose & Story** — write your story, save a draft, preview it, then publish.
+5. **Announcements** — post your first update and pin it.
+6. **Timeline** — add milestones (start, checkpoints, result).
+7. **Money Progress** — record the running total manually; every change is logged.
+
+All of it is reflected on the homepage instantly — no code deployment needed.
