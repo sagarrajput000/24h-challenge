@@ -51,6 +51,13 @@ export default async function AdminLoginPage() {
           <div className="mt-7">
             <LoginForm />
           </div>
+
+          <p className="mt-6 border-t border-line pt-4 text-[12px] leading-5 text-ink-faint">
+            The admin account comes from the <code className="font-mono">ADMIN_EMAIL</code> and{" "}
+            <code className="font-mono">ADMIN_PASSWORD</code> environment variables on your host. If
+            sign-in keeps failing on a fresh deployment, check those two values — there is no public
+            registration.
+          </p>
         </div>
 
         <p className="mt-6 text-center text-[13px] text-ink-faint">

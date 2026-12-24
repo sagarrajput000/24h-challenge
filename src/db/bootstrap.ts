@@ -1,4 +1,4 @@
-import { count } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
   admins,
@@ -10,16 +10,11 @@ import {
   websiteSettings,
 } from "@/db/schema";
 import { ensureSchema } from "@/db/schema-sql";
-import { hashPassword } from "@/lib/password";
+import { hashPassword, verifyPassword } from "@/lib/password";
 
 const globalForBootstrap = globalThis as typeof globalThis & {
   __c24hBootstrap?: Promise<void> | null;
 };
-
-export const DEFAULT_ADMIN_EMAIL = (process.env.ADMIN_EMAIL ?? "admin@24h.local")
-  .trim()
-  .toLowerCase();
-export const DEFAULT_ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? "ChangeMe!24h";
 
 const PAYMENT_INSTRUCTIONS = [
   "Payments are completely voluntary. This is a personal challenge, not a fundraiser, and nothing here is owed.",
@@ -144,16 +139,97 @@ async function seed() {
     ]);
   }
 
-  const [{ value: adminCount }] = await db.select({ value: count() }).from(admins);
-  if (Number(adminCount) === 0) {
+  await reconcileAdmin();
+}
+
+/**
+ * Credentials used when ADMIN_EMAIL / ADMIN_PASSWORD are absent from the
+ * environment. They are matched explicitly so an *untouched* placeholder can
+ * be upgraded later, while a password the owner changed in the dashboard is
+ * never overwritten.
+ */
+const PLACEHOLDER_EMAIL = "admin@24h.local";
+const PLACEHOLDER_PASSWORD = "ChangeMe!24h";
+
+/**
+ * Keeps the single admin account in sync with the environment on every boot.
+ *
+ * Why this exists: the admin row is only created on first run. On a host like
+ * Vercel the first boot usually happens before the environment variables are
+ * filled in, which used to leave a placeholder account behind — and adding the
+ * variables afterwards had no effect, so nobody could sign in. The rules now are:
+ *
+ *  1. If an admin with ADMIN_EMAIL already exists → leave it alone. A password
+ *     changed from the dashboard always wins over the environment.
+ *  2. Otherwise, if the only account is the untouched placeholder → upgrade it
+ *     to ADMIN_EMAIL / ADMIN_PASSWORD (repairs deployments made before the
+ *     variables were added).
+ *  3. Otherwise, if the table is empty and both variables are present → create
+ *     the account.
+ *  4. With the variables missing → create the placeholder and say so in the logs.
+ */
+async function reconcileAdmin(): Promise<void> {
+  const envEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase() || "";
+  const envPassword = process.env.ADMIN_PASSWORD ?? "";
+
+  const rows = await db.select().from(admins);
+
+  // Rule 1 — the environment never clobbers an account that already exists.
+  if (envEmail && rows.some((row) => row.email === envEmail)) {
+    return;
+  }
+
+  // Rule 2 — repair a deployment that was first booted without credentials.
+  if (envEmail && envPassword) {
+    const placeholder = rows.find((row) => row.email === PLACEHOLDER_EMAIL);
+    if (placeholder && verifyPassword(PLACEHOLDER_PASSWORD, placeholder.passwordHash)) {
+      await db
+        .update(admins)
+        .set({ email: envEmail, passwordHash: hashPassword(envPassword) })
+        .where(eq(admins.id, placeholder.id));
+      console.warn(`[admin] placeholder account upgraded to ${envEmail} from ADMIN_EMAIL.`);
+      return;
+    }
+
+    // Rule 3 — fresh database with credentials configured.
+    if (rows.length === 0) {
+      await db
+        .insert(admins)
+        .values({ email: envEmail, name: "Admin", passwordHash: hashPassword(envPassword) })
+        .onConflictDoNothing();
+      return;
+    }
+
+    console.warn(
+      `[admin] ADMIN_EMAIL (${envEmail}) does not match any account and the existing ` +
+        "account has a custom password, so nothing was changed. Sign in with the account " +
+        "already in the database, or delete the row to re-seed it.",
+    );
+    return;
+  }
+
+  // Rule 4 — no usable credentials in the environment.
+  if (rows.length === 0) {
     await db
       .insert(admins)
       .values({
-        email: DEFAULT_ADMIN_EMAIL,
+        email: PLACEHOLDER_EMAIL,
         name: "Admin",
-        passwordHash: hashPassword(DEFAULT_ADMIN_PASSWORD),
+        passwordHash: hashPassword(PLACEHOLDER_PASSWORD),
       })
       .onConflictDoNothing();
+    console.warn(
+      "[admin] ADMIN_EMAIL and ADMIN_PASSWORD are not set — a placeholder account was created. " +
+        "Add both environment variables and redeploy to use your own credentials.",
+    );
+    return;
+  }
+
+  if (envEmail && !envPassword) {
+    console.warn(
+      "[admin] ADMIN_EMAIL is set but ADMIN_PASSWORD is missing — add both environment " +
+        "variables so the admin account can be created.",
+    );
   }
 }
 
