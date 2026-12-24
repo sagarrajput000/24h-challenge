@@ -10,6 +10,9 @@ colour are all managed from `/admin`.
 
 ---
 
+> **Live site:** <https://24h-challenge.vercel.app> · Dashboard: <https://24h-challenge.vercel.app/admin>
+> Health check: <https://24h-challenge.vercel.app/api/health> — returns `{"database":"connected"}` when the database is reachable.
+
 ## 1. Feature overview
 
 ### Public homepage (`/`)
