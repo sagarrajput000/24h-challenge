@@ -273,11 +273,12 @@ DELETE FROM admins;   -- next boot recreates the account from env
 2. Apply the schema once from a machine that can reach the database:
 
    ```bash
+   # local database (reads drizzle.config.json)
    npx drizzle-kit push --config drizzle.config.json
-   ```
 
-   (`drizzle.config.json` reads its connection string from the file; for hosted databases create a
-   temporary config or export `DATABASE_URL` into a config that references `process.env`.)
+   # hosted database — never commit these credentials, pass them through env
+   npx drizzle-kit push --dialect=postgresql --schema=./src/db/schema.ts --url="$DATABASE_URL"
+   ```
 3. Build and start:
 
    ```bash
@@ -306,3 +307,73 @@ DELETE FROM admins;   -- next boot recreates the account from env
 7. **Money Progress** — record the running total manually; every change is logged.
 
 All of it is reflected on the homepage instantly — no code deployment needed.
+
+---
+
+## 11. Publishing the source to GitHub
+
+This project already contains a git repository with an initial commit on `main`, plus a
+`.gitignore` that keeps `node_modules/`, `.next/` and **`.env`** out of version control (only
+`.env.example` is tracked).
+
+### A. Create an empty repository on GitHub
+
+1. Go to <https://github.com/new>.
+2. Repository name: `24h-challenge` (or anything you like).
+3. Visibility: **Private** if you want the story/settings private until launch.
+4. **Do not** tick "Add a README file", "Add .gitignore" or "Choose a license" — they would
+   collide with the commit that already exists here.
+5. Click **Create repository**.
+
+### B. Push from your machine
+
+If the folder already has `.git` (it does in this workspace):
+
+```bash
+git remote add origin https://github.com/<your-username>/<repo-name>.git
+git branch -M main
+git push -u origin main
+```
+
+If you exported the files without `.git`:
+
+```bash
+git init -b main
+git add -A
+git commit -m "Initial commit"
+git remote add origin https://github.com/<your-username>/<repo-name>.git
+git push -u origin main
+```
+
+**Authentication:** GitHub no longer accepts your account password over HTTPS. Use either
+
+- a **Personal Access Token**: GitHub → Settings → Developer settings → Personal access tokens →
+  Tokens (classic) → Generate new token with the `repo` scope, then paste the token when git asks
+  for a "Password"; or
+- the **GitHub CLI**:
+
+  ```bash
+  gh auth login
+  gh repo create 24h-challenge --private --source=. --remote=origin --push
+  ```
+
+### C. Keep your secrets out of the repo
+
+`.env` is gitignored, so `DATABASE_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` stay on your machine.
+Confirm before every push:
+
+```bash
+git status            # `.env` must never appear
+git check-ignore -v .env
+git ls-files | grep -E '(^|/)\.env'    # should print only .env.example
+```
+
+Anyone who clones the repository copies `.env.example` → `.env` and fills in their own values.
+
+### D. GitHub is not a web host
+
+GitHub Pages only serves static files, so it cannot run this app (Next.js server rendering +
+PostgreSQL + admin API routes). Use GitHub for version control and deploy the same repository to a
+Node host — see section 9. The usual setup is **Vercel** (auto-deploys on every push) plus a hosted
+Postgres such as **Neon** or **Supabase**, with `DATABASE_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`
+added as environment variables in the host's dashboard.
