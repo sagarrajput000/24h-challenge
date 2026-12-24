@@ -377,3 +377,54 @@ PostgreSQL + admin API routes). Use GitHub for version control and deploy the sa
 Node host — see section 9. The usual setup is **Vercel** (auto-deploys on every push) plus a hosted
 Postgres such as **Neon** or **Supabase**, with `DATABASE_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD`
 added as environment variables in the host's dashboard.
+
+---
+
+## 12. Phone-only workflow (no computer needed)
+
+Everything below can be done from an Android browser. You never need a terminal on the phone.
+
+### A. Push the code to GitHub with a one-time code
+
+The GitHub CLI device flow needs only a browser on any device:
+
+1. Open <https://github.com/login/device> in the phone browser (or the GitHub app) and sign in.
+2. Enter the one-time code shown by whoever ran `gh auth login` for you.
+3. Authorise — the repository is then created and pushed from the server that holds the code.
+
+If you are doing it yourself in Termux:
+
+```bash
+pkg install git gh -y
+gh auth login          # choose GitHub.com → HTTPS → Login with a web browser
+gh repo create 24h-challenge --private --source=. --remote=origin --push
+```
+
+### B. Download the source onto the phone (fallback)
+
+A ZIP of the tracked project files (no `node_modules`, no `.next`, **no `.env`**) is served at
+`/24h-challenge-source.zip` on the preview link. Open that URL in the phone browser to download it.
+It is regenerated with `git archive --format=zip -o public/24h-challenge-source.zip HEAD` and is
+gitignored, so it never ends up inside the repository.
+
+To push it yourself from the phone:
+
+1. Install **Termux** from F-Droid (the Play Store build is outdated).
+2. `pkg install git unzip -y`
+3. `termux-setup-storage`, then `cd ~/storage/downloads`
+4. `unzip 24h-challenge-source.zip -d challenge && cd challenge`
+5. `git init -b main && git add -A && git commit -m "Initial commit"`
+6. `git remote add origin https://github.com/<you>/<repo>.git && git push -u origin main`
+   (use a Personal Access Token as the password)
+
+### C. Deploy from the phone browser
+
+1. **Database:** create a free Postgres at <https://neon.tech> (or Supabase) and copy the
+   connection string.
+2. **Host:** at <https://vercel.com> → *Add New → Project* → import the GitHub repository.
+3. Add environment variables: `DATABASE_URL`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
+4. Tap **Deploy**. On the first page request the app creates all tables and seeds the defaults
+   by itself (section 11 note) — **no `drizzle-kit push` step is needed**.
+5. Open `https://<your-app>.vercel.app/admin`, sign in, and change the password straight away.
+
+Every later `git push` redeploys automatically.
