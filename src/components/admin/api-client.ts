@@ -25,7 +25,13 @@ async function parseResponse<T>(res: Response): Promise<T> {
   if (!res.ok || !data?.ok) {
     if (res.status === 401) {
       csrfToken = "";
-      if (typeof window !== "undefined") window.location.href = "/admin/login";
+      // Deliberate hard navigation: this module is plain code outside React, so
+      // there is no router instance, and a full reload also resets the cached
+      // CSRF token and any stale in-memory dashboard state.
+      if (typeof window !== "undefined") {
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.href = "/admin/login";
+      }
     }
     const message =
       (data && typeof data.error === "string" && data.error) || `Request failed (${res.status}).`;

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { Link2, Mail, Phone } from "lucide-react";
 import type { WebsiteSettings } from "@/db/schema";
 
@@ -95,9 +94,9 @@ export function SiteFooter({ site }: { site: WebsiteSettings }) {
           <p>
             © {year} {site.siteName}. All rights reserved.
           </p>
-          <Link href="/admin" className="font-medium transition hover:text-ink">
-            Admin dashboard
-          </Link>
+          <p className="text-[13px] text-ink-faint">
+            Payments shown on this site are voluntary and are never verified automatically.
+          </p>
         </div>
       </div>
     </footer>

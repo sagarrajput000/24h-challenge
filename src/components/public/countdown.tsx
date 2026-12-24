@@ -25,10 +25,12 @@ function diffToParts(ms: number) {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function Countdown({ startAt, endAt, status, serverNow }: Props) {
+  // Seeded from the server-rendered timestamp so the first client paint matches
+  // SSR exactly (no hydration mismatch). The interval then takes over; its first
+  // tick lands a second later, which is plenty accurate for a 24-hour countdown.
   const [now, setNow] = useState(serverNow);
 
   useEffect(() => {
-    setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);

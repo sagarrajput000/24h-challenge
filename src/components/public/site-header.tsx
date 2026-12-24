@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { ArrowUpRight } from "lucide-react";
 
 const links = [
   { href: "#progress", label: "Progress" },
@@ -33,14 +32,6 @@ export function SiteHeader({ siteName }: { siteName: string }) {
             </a>
           ))}
         </nav>
-
-        <Link
-          href="/admin"
-          className="inline-flex items-center gap-1.5 rounded-full border border-line-strong bg-white px-3.5 py-2 text-[13px] font-semibold text-ink transition hover:border-ink/30 hover:bg-canvas-deep/60"
-        >
-          Admin
-          <ArrowUpRight className="size-3.5" strokeWidth={2.2} />
-        </Link>
       </div>
 
       <div className="border-t border-line/70 md:hidden">

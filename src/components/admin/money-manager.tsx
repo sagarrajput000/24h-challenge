@@ -43,12 +43,17 @@ export function MoneyManager({
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [targetInput, setTargetInput] = useState(String(target));
+  // Tracks which target the input was last seeded from, so an updated value from
+  // the server (after router.refresh) resets the field during render — the
+  // "adjusting state when a prop changes" pattern, which avoids an effect.
+  const [seededFrom, setSeededFrom] = useState(target);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  useEffect(() => {
+  if (target !== seededFrom) {
+    setSeededFrom(target);
     setTargetInput(String(target));
-  }, [target]);
+  }
 
   useEffect(() => {
     if (!confirmReset) return;
