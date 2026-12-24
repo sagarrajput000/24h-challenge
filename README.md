@@ -532,3 +532,45 @@ page request the app creates all tables and seeds the defaults by itself.
 
 Every later `git push` redeploys automatically. GitHub Pages cannot host this app (it is not a
 static site).
+
+---
+
+## 14. One-command deployment automation
+
+`scripts/setup-deployment.mjs` automates the entire Vercel setup: it links the project,
+provisions a Postgres database (Neon via the Vercel Marketplace), sets the admin credentials,
+deploys to production and then verifies the site is live **and** that sign-in works.
+
+```bash
+# 1. Create a token at https://vercel.com/settings/tokens (scope: Full Account)
+# 2. From the project root:
+npm run setup:vercel -- --token YOUR_TOKEN --email you@example.com --password yourpassword
+```
+
+Useful flags:
+
+| Flag | Purpose |
+| --- | --- |
+| `--project <name>` | Vercel project name (default `24h-challenge`) |
+| `--database <name>` | Database store name (default `<project>-db`) |
+| `--team <id>` | Team ID, when the project lives in a team |
+| `--skip-database` | Skip provisioning when a database is already connected |
+| `--skip-deploy` | Skip `vercel deploy` when a deployment was already triggered |
+
+The token is passed as an argument and never printed, written to a file or committed. **Delete it
+from Vercel as soon as the script finishes.**
+
+### Why the script needs a token and not an email + password
+
+Vercel's API has no email/password authentication endpoint at all — tokens are the only supported
+method, so automating sign-in with credentials is impossible by design. The email and password
+passed to the script are the **admin credentials** written to the project as `ADMIN_EMAIL` and
+`ADMIN_PASSWORD`; they are not used to log in to Vercel.
+
+### If provisioning fails
+
+The script prints the exact cause and the manual fallback. The usual reasons are a missing card on
+the Vercel account (Vercel requires one on file for Marketplace provisioning even on the Hobby plan,
+see <https://vercel.com/settings/billing>), or the Neon integration not being installed. In either
+case create the database manually (project → **Storage** → **Create Database** → Neon), then re-run
+with `--skip-database`.
