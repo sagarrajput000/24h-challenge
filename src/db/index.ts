@@ -12,7 +12,30 @@ import { Pool } from "pg";
  * query runs — and every query in this app is wrapped in error handling that
  * falls back to safe defaults.
  */
-const databaseUrl = process.env.DATABASE_URL?.trim() ?? "";
+/**
+ * Accepts every common connection-string variable name.
+ *
+ * `DATABASE_URL` is the conventional name, but Vercel's own Postgres/Storage
+ * integration injects `POSTGRES_URL` (plus `POSTGRES_PRISMA_URL`) instead, and
+ * some providers use `POSTGRESQL_URL`. Reading all of them means a database
+ * created through the hosting dashboard works with no manual copy-pasting.
+ */
+function readDatabaseUrl(): string {
+  const candidates = [
+    process.env.DATABASE_URL,
+    process.env.POSTGRES_URL,
+    process.env.POSTGRESQL_URL,
+    process.env.POSTGRES_PRISMA_URL,
+    process.env.POSTGRES_URL_NON_POOLING,
+  ];
+  for (const candidate of candidates) {
+    const value = candidate?.trim();
+    if (value && /^(postgres(ql)?|postgresql):\/\//i.test(value)) return value;
+  }
+  return "";
+}
+
+const databaseUrl = readDatabaseUrl();
 
 const looksLocal = /^(postgresql|postgres):\/\/[^@]*@(localhost|127\.0\.0\.1|\[::1\]|::1)[:/]/.test(
   databaseUrl,
